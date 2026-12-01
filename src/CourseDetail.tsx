@@ -35,6 +35,8 @@ import {
   useReviewsDue,
   type ReviewAction,
 } from "./review-availability";
+export type CourseTab = "study" | "units" | "cards" | "problems" | "statistics";
+
 export default function CourseDetail({
   id,
   initialTab = "study",
@@ -43,22 +45,20 @@ export default function CourseDetail({
   onSession,
 }: {
   id: string;
-  initialTab?: "study" | "units" | "cards";
+  initialTab?: CourseTab;
   revision: number;
   refresh: () => void;
   onSession: (id: string) => void;
 }) {
   const [course, setCourse] = useState<Course | null>(null),
     [units, setUnits] = useState<Unit[]>([]),
-    [tab, setTab] = useState<string>(initialTab),
     [resume, setResume] = useState<SessionSummary | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [settings, setSettings] = useState(false),
-    [newUnit, setNewUnit] = useState(false),
+    [unitEditor, setUnitEditor] = useState<Unit | "new" | null>(null),
     [study, setStudy] = useState<"review" | "quiz" | "problem" | null>(null),
     [introduce, setIntroduce] = useState<Unit | null>(null);
-  useEffect(() => setTab(initialTab), [initialTab]);
   useEffect(() => {
     let live = true;
     api<{
@@ -79,6 +79,13 @@ export default function CourseDetail({
       live = false;
     };
   }, [id, revision]);
+  const sectionHref = (section: CourseTab) =>
+    `#/course/${id}${section === "study" ? "" : "/" + section}`;
+  const goToSection = (section: CourseTab) => {
+    location.hash = sectionHref(section);
+  };
+  const tab =
+    initialTab === "problems" && !course?.isMath ? "study" : initialTab;
   const changed = refresh;
   const reviewsDue = useReviewsDue(course ?? undefined);
   function onReviewAction(action: ReviewAction, scopedUnits = units) {
@@ -86,9 +93,9 @@ export default function CourseDetail({
     if (action === "introduce") {
       const waiting = scopedUnits.filter((unit) => unit.unintroducedCards);
       if (waiting.length === 1) setIntroduce(waiting[0]);
-      else setTab("units");
-    } else if (action === "library") setTab("cards");
-    else if (action === "add-unit") setNewUnit(true);
+      else goToSection("units");
+    } else if (action === "library") goToSection("cards");
+    else if (action === "add-unit") setUnitEditor("new");
     else setSettings(true);
   }
   async function reorder(index: number, direction: number) {
@@ -109,6 +116,14 @@ export default function CourseDetail({
   }
   if (loading) return <Loading />;
   if (!course) return <ErrorNotice message={error || "Course not found."} />;
+  const sections: { id: CourseTab; label: string; count?: number }[] = [
+    { id: "study", label: course.isMath ? "Concept Review" : "Study" },
+    { id: "units", label: "Units", count: units.length },
+    { id: "cards", label: "Card library", count: course.totalCards },
+  ];
+  if (course.isMath)
+    sections.push({ id: "problems", label: "Problem Practice" });
+  sections.push({ id: "statistics", label: "Statistics" });
   const reviewsPaused = course.archived && course.archiveMode === "paused";
   const emptyReview =
     reviewsPaused || !reviewsDue
@@ -153,40 +168,34 @@ export default function CourseDetail({
           Course settings
         </button>
       </div>
-      <div className="tabs">
-        <button
-          className={tab === "study" ? "active" : ""}
-          onClick={() => setTab("study")}
-        >
-          {course.isMath ? "Concept Review" : "Study"}
-        </button>
-        <button
-          className={tab === "units" ? "active" : ""}
-          onClick={() => setTab("units")}
-        >
-          Units <span>{units.length}</span>
-        </button>
-        <button
-          className={tab === "cards" ? "active" : ""}
-          onClick={() => setTab("cards")}
-        >
-          Card library <span>{number(course.totalCards)}</span>
-        </button>
-        {course.isMath && (
-          <button
-            className={tab === "problems" ? "active" : ""}
-            onClick={() => setTab("problems")}
+      <nav className="course-sections" aria-label="Course sections">
+        <div className="section-links">
+          {sections.map(({ id, label, count }) => (
+            <a
+              key={id}
+              href={sectionHref(id)}
+              aria-current={tab === id ? "page" : undefined}
+            >
+              {label}
+              {count != null && <span>{number(count)}</span>}
+            </a>
+          ))}
+        </div>
+        <label className="section-picker">
+          Course section
+          <select
+            value={tab}
+            onChange={(event) => goToSection(event.target.value as CourseTab)}
           >
-            Problem Practice
-          </button>
-        )}
-        <button
-          className={tab === "statistics" ? "active" : ""}
-          onClick={() => setTab("statistics")}
-        >
-          Statistics
-        </button>
-      </div>
+            {sections.map(({ id, label, count }) => (
+              <option key={id} value={id}>
+                {label}
+                {count != null ? ` (${number(count)})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </nav>
       <ErrorNotice message={error} />
       {resume && (
         <button
@@ -200,7 +209,7 @@ export default function CourseDetail({
       )}
       {tab === "study" ? (
         <>
-          <div className="stats-grid">
+          <div className="stats-grid course-metrics">
             <Stat
               label="Ready to review"
               value={number(course.dueCards)}
@@ -214,17 +223,17 @@ export default function CourseDetail({
             <Stat
               label="Introduced"
               value={number(course.introducedCards ?? course.activeCards)}
-              detail="A growing foundation"
+              detail="Added to your review deck"
             />
             <Stat
-              label="In your library"
+              label="Unintroduced"
               value={number(course.unintroducedCards)}
-              detail="Waiting until you’re ready"
+              detail="Available to add"
             />
             <Stat
               label="Suspended"
               value={number(course.suspendedCards)}
-              detail="Progress safely preserved"
+              detail="Paused from review"
             />
           </div>
           <div className="study-choices">
@@ -232,7 +241,6 @@ export default function CourseDetail({
               <span className="study-choice-icon sage">
                 <Layers3 size={24} />
               </span>
-              <span className="eyebrow">REMEMBER FOR LONGER</span>
               <h2>{course.isMath ? "Concept Review" : "Scheduled Review"}</h2>
               <p>
                 {emptyReview?.message ??
@@ -263,29 +271,29 @@ export default function CourseDetail({
               <span className="study-choice-icon amber">
                 <Target size={24} />
               </span>
-              <span className="eyebrow">PUT IT INTO PRACTICE</span>
               <h2>Practice Quiz</h2>
               <p>
-                Choose your scope, focus on weak areas, and prepare for exams.
-                Your FSRS schedule stays unchanged.
+                Quiz yourself on a course or unit without changing your review
+                schedule.
               </p>
               <button
                 className="button secondary"
                 onClick={() => setStudy("quiz")}
               >
                 Build a quiz
-                <ArrowRight size={16} />
               </button>
             </section>
           </div>
           <div className="section-title">
             <div>
-              <h2>Build your deck, gradually</h2>
-              <p>Introduce just the cards you’re ready to learn.</p>
+              <h2>Review deck</h2>
+              <p>Choose a unit to introduce new cards.</p>
             </div>
-            <button className="text-button" onClick={() => setTab("units")}>
+            <button
+              className="text-button"
+              onClick={() => goToSection("units")}
+            >
               Manage units
-              <ArrowRight size={15} />
             </button>
           </div>
           <section className="panel">
@@ -328,7 +336,7 @@ export default function CourseDetail({
                 action={
                   <button
                     className="button primary"
-                    onClick={() => setNewUnit(true)}
+                    onClick={() => setUnitEditor("new")}
                   >
                     <Plus size={16} />
                     Add your first unit
@@ -348,7 +356,10 @@ export default function CourseDetail({
                 before it.
               </p>
             </div>
-            <button className="button primary" onClick={() => setNewUnit(true)}>
+            <button
+              className="button primary"
+              onClick={() => setUnitEditor("new")}
+            >
               <Plus size={16} />
               Add unit
             </button>
@@ -401,13 +412,7 @@ export default function CourseDetail({
                     <button
                       className="icon-button"
                       aria-label={`Rename ${u.name}`}
-                      onClick={() => {
-                        const name = window.prompt("Unit name", u.name);
-                        if (name?.trim())
-                          api("units.update", { id: u.id, name: name.trim() })
-                            .then(changed)
-                            .catch((e) => setError(e.message));
-                      }}
+                      onClick={() => setUnitEditor(u)}
                     >
                       <PenLine size={15} />
                     </button>
@@ -429,7 +434,7 @@ export default function CourseDetail({
                 action={
                   <button
                     className="button primary"
-                    onClick={() => setNewUnit(true)}
+                    onClick={() => setUnitEditor("new")}
                   >
                     Add unit
                   </button>
@@ -440,6 +445,7 @@ export default function CourseDetail({
         </>
       ) : tab === "cards" || tab === "problems" ? (
         <CardLibrary
+          key={tab}
           course={course}
           units={units}
           mode={tab === "problems" ? "problem" : "card"}
@@ -449,12 +455,13 @@ export default function CourseDetail({
       ) : (
         <Statistics courses={[course]} fixedCourseId={id} units={units} />
       )}
-      {newUnit && (
-        <NewUnit
+      {unitEditor && (
+        <UnitEditor
+          unit={unitEditor === "new" ? undefined : unitEditor}
           courseId={id}
-          onClose={() => setNewUnit(false)}
+          onClose={() => setUnitEditor(null)}
           onSaved={() => {
-            setNewUnit(false);
+            setUnitEditor(null);
             changed();
           }}
         />
@@ -494,26 +501,30 @@ export default function CourseDetail({
     </>
   );
 }
-function NewUnit({
+function UnitEditor({
+  unit,
   courseId,
   onClose,
   onSaved,
 }: {
+  unit?: Unit;
   courseId: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [name, setName] = useState(""),
+  const [name, setName] = useState(unit?.name || ""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
-    <Modal title="Add a unit" onClose={onClose}>
+    <Modal title={unit ? "Rename unit" : "Add a unit"} onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
           try {
-            await api("units.create", { courseId, name });
+            if (unit)
+              await api("units.update", { id: unit.id, name: name.trim() });
+            else await api("units.create", { courseId, name: name.trim() });
             onSaved();
           } catch (e: any) {
             setError(e.message);
@@ -537,8 +548,8 @@ function NewUnit({
           <button type="button" className="button secondary" onClick={onClose}>
             Cancel
           </button>
-          <button className="button primary" disabled={busy}>
-            {busy ? "Adding…" : "Add unit"}
+          <button className="button primary" disabled={busy || !name.trim()}>
+            {busy ? "Saving…" : unit ? "Save name" : "Add unit"}
           </button>
         </div>
       </form>
