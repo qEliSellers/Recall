@@ -192,6 +192,8 @@ export function QuestionView({
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (
+        event.defaultPrevented ||
+        document.querySelector('[aria-modal="true"]') ||
         busy ||
         event.altKey ||
         event.ctrlKey ||

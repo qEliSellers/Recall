@@ -1,35 +1,19 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  ArrowRight,
-  ArrowUpRight,
   BookOpen,
   ChevronRight,
-  ChevronLeft,
-  ChevronDown,
   ChartNoAxesCombined,
-  LayoutDashboard,
-  Settings2,
   Archive,
   Plus,
   Search,
   Menu,
-  X,
   Check,
   Clock3,
   Layers3,
-  Sparkles,
-  Command,
-  GraduationCap,
   Target,
   CalendarDays,
-  Ellipsis,
   Play,
-  Flame,
-  Library,
-  Download,
-  Upload,
   ShieldCheck,
-  Link2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -52,8 +36,12 @@ import {
   type SessionSummary,
   type Unit,
 } from "./api";
-import { Modal, Empty, Loading, ErrorNotice, Stat } from "./ui";
-import CourseDetail from "./CourseDetail";
+import { Empty, Loading, ErrorNotice, Stat } from "./ui";
+import CourseDetail, { type CourseTab } from "./CourseDetail";
+import {
+  WorkspaceNavigation,
+  workspacePages as navItems,
+} from "./WorkspaceNavigation";
 import { StudySession } from "./StudySession";
 import { CreateCourse, SessionSetup } from "./dialogs";
 import SettingsPage from "./SettingsPage";
@@ -61,17 +49,15 @@ import Statistics from "./Statistics";
 import { reviewNotice, useReviewsDue } from "./review-availability";
 
 type Page = "dashboard" | "courses" | "archived" | "statistics" | "settings";
-type CourseTab = "study" | "units" | "cards";
-const navItems = [
-  { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-  { id: "courses", label: "Courses", icon: BookOpen },
-  { id: "statistics", label: "Statistics", icon: ChartNoAxesCombined },
-  { id: "archived", label: "Archived", icon: Archive },
-] as const;
 function readRoute() {
   const parts = location.hash.replace(/^#\/?/, "").split("/");
   const courseTab: CourseTab =
-    parts[2] === "units" || parts[2] === "cards" ? parts[2] : "study";
+    parts[2] === "statistics" ||
+    parts[2] === "units" ||
+    parts[2] === "cards" ||
+    parts[2] === "problems"
+      ? parts[2]
+      : "study";
   return {
     page: ([
       "dashboard",
@@ -151,17 +137,17 @@ export default function App() {
     month: "long",
     day: "numeric",
   });
-  const name = user.name?.split(" ")[0];
+  const closeNavigation = useCallback(() => setSidebar(false), []);
   const pageTitle = route.courseId
     ? "Course workspace"
     : route.page === "dashboard"
-      ? "Your learning, in focus"
+      ? "Overview"
       : route.page === "courses"
         ? "Your courses"
         : route.page === "archived"
           ? "Archived courses"
           : route.page === "statistics"
-            ? "Learning insights"
+            ? "Statistics"
             : "Settings";
   if (user.needsSignIn)
     return (
@@ -169,7 +155,7 @@ export default function App() {
         <section className="panel study-empty" style={{ marginTop: "12vh" }}>
           <ShieldCheck size={32} />
           <span className="eyebrow">RECALL · PRIVATE ACADEMIC WORKSPACE</span>
-          <h1>A space for lasting knowledge.</h1>
+          <h1>Sign in to Recall</h1>
           <p className="muted">
             Sign in to access your courses, reviews, and study history.
           </p>
@@ -178,7 +164,7 @@ export default function App() {
             href="/signin-with-chatgpt?return_to=/"
             target="_top"
           >
-            Sign in with ChatGPT <ArrowRight size={16} />
+            Sign in with ChatGPT
           </a>
         </section>
       </main>
@@ -199,95 +185,18 @@ export default function App() {
     );
   return (
     <div className="app-shell">
-      {sidebar && (
-        <div className="sidebar-scrim" onClick={() => setSidebar(false)} />
-      )}
-      <aside className={`sidebar ${sidebar ? "open" : ""}`}>
-        <a className="brand" href="#/dashboard">
-          <span className="brand-mark">
-            <Layers3 size={23} strokeWidth={1.8} />
-          </span>
-          <span>
-            recall<span className="brand-period">.</span>
-          </span>
-        </a>
-        <div className="workspace-label">
-          <div className="workspace-avatar">A</div>
-          <div>
-            <strong>Academic workspace</strong>
-            <span>Personal · Private</span>
-          </div>
-          <ShieldCheck size={15} />
-        </div>
-        <div className="nav-caption">WORKSPACE</div>
-        <nav>
-          {navItems.map(({ id, label, icon: Icon }) => (
-            <a
-              key={id}
-              href={`#/${id}`}
-              className={`nav-item ${!route.courseId && route.page === id ? "active" : ""}`}
-            >
-              <Icon size={18} />
-              <span>{label}</span>
-              {id === "courses" && courses.length > 0 && (
-                <span className="nav-count">{courses.length}</span>
-              )}
-            </a>
-          ))}
-        </nav>
-        <div className="nav-caption course-caption">
-          YOUR COURSES
-          <button
-            className="icon-button"
-            aria-label="Add course"
-            onClick={() => setCreate(true)}
-          >
-            <Plus size={15} />
-          </button>
-        </div>
-        <nav className="course-nav">
-          {courses.slice(0, 7).map((c, i) => (
-            <a
-              key={c.id}
-              href={`#/course/${c.id}`}
-              className={`nav-item ${route.courseId === c.id ? "active" : ""}`}
-            >
-              <span className={`course-dot color-${i % 4}`} />
-              <span>{c.name}</span>
-            </a>
-          ))}
-          {!courses.length && (
-            <p className="sidebar-empty">
-              Your next chapter starts
-              <br />
-              with a course.
-            </p>
-          )}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="private-note">
-            <ShieldCheck size={15} />
-            <span>Your progress stays yours.</span>
-          </div>
-          <a
-            href="#/settings"
-            className={`nav-item ${route.page === "settings" && !route.courseId ? "active" : ""}`}
-          >
-            <Settings2 size={18} />
-            Settings
-          </a>
-          <div className="profile">
-            <div className="profile-avatar">
-              {(name || user.email || "Y").slice(0, 1).toUpperCase()}
-            </div>
-            <div>
-              <strong>{user.name || "Your workspace"}</strong>
-              <span>Personal account</span>
-            </div>
-            <span className="online-dot" />
-          </div>
-        </div>
-      </aside>
+      <WorkspaceNavigation
+        page={route.page}
+        courseId={route.courseId}
+        courses={courses}
+        name={user.name || "Your workspace"}
+        open={sidebar}
+        onClose={closeNavigation}
+        onCreate={() => {
+          closeNavigation();
+          setCreate(true);
+        }}
+      />
       <main className="main-content">
         <header className="topbar">
           <div className="breadcrumb">
@@ -295,6 +204,9 @@ export default function App() {
               className="icon-button mobile-menu"
               onClick={() => setSidebar(true)}
               aria-label="Open navigation"
+              aria-expanded={sidebar}
+              aria-controls="workspace-menu"
+              aria-haspopup="dialog"
             >
               <Menu size={20} />
             </button>
@@ -302,21 +214,16 @@ export default function App() {
             <ChevronRight size={13} />
             <strong>
               {route.courseId
-                ? "Course"
+                ? courses.find((course) => course.id === route.courseId)
+                    ?.name || "Course"
                 : navItems.find((x) => x.id === route.page)?.label ||
                   "Settings"}
             </strong>
           </div>
-          <div className="topbar-right">
-            <span className="private-badge">
-              <span />
-              Private workspace
-            </span>
-            <span className="keyboard-hint">
-              <Command size={12} />
-              Make it stick.
-            </span>
-          </div>
+          <span className="private-badge">
+            <ShieldCheck size={15} />
+            Private workspace
+          </span>
         </header>
         <div className="page-content">
           {route.courseId ? (
@@ -332,23 +239,10 @@ export default function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="eyebrow">
-                    {route.page === "dashboard"
-                      ? today
-                      : "YOUR ACADEMIC WORKSPACE"}
-                  </div>
+                  {route.page === "dashboard" && (
+                    <div className="eyebrow">{today}</div>
+                  )}
                   <h1>{pageTitle}</h1>
-                  <p>
-                    {route.page === "dashboard"
-                      ? `${name ? `Welcome back, ${name}. ` : ""}A little focus today. Knowledge that lasts.`
-                      : route.page === "courses"
-                        ? "Organize your material. Build understanding, one unit at a time."
-                        : route.page === "archived"
-                          ? "Keep what you learned, at a pace that works for you."
-                          : route.page === "statistics"
-                            ? "A clear view of what’s sticking and what needs another look."
-                            : "Make Recall work for the way you learn."}
-                  </p>
                 </div>
                 {["dashboard", "courses"].includes(route.page) && (
                   <button
@@ -389,12 +283,6 @@ export default function App() {
             </>
           )}
         </div>
-        <footer className="page-footer">
-          <span>Recall · A space for lasting knowledge</span>
-          <span>
-            Built for the long run <span className="footer-dot" />
-          </span>
-        </footer>
       </main>
       {create && (
         <CreateCourse
@@ -477,10 +365,7 @@ function Dashboard({
       <div className="dashboard-grid">
         <section className="focus-card">
           <div className="focus-top">
-            <span className="eyebrow">
-              <span className="live-dot" /> YOUR DAILY PRACTICE
-            </span>
-            <span className="small-badge">SPACED REPETITION</span>
+            <span className="eyebrow">Study queue</span>
           </div>
           <div className="focus-content">
             <div>
@@ -488,10 +373,10 @@ function Dashboard({
                 {resume
                   ? "Pick up where you left off."
                   : reviewsDue
-                    ? "A good day to remember."
+                    ? "Ready to review"
                     : courses.length
-                      ? "Keep your momentum."
-                      : "Make room for what matters."}
+                      ? "Your next session"
+                      : "Start your library"}
               </h2>
               <p>{message}</p>
               <div className="button-row">
@@ -545,70 +430,56 @@ function Dashboard({
               <span className="art-star">✧</span>
             </div>
           </div>
-          <div className="focus-bottom">
-            <ShieldCheck size={14} />
-            <span>Standard FSRS scheduling</span>
-            <span className="divider-dot" />
-            <span>
-              {s.dailyGoal
-                ? `${number(s.todayReviews)} / ${number(s.dailyGoal)} reviewed today`
-                : "Progress at your own pace"}
-            </span>
-          </div>
+          {s.dailyGoal > 0 && (
+            <div className="focus-bottom">
+              <CalendarDays size={15} />
+              <span>
+                {number(s.todayReviews)} / {number(s.dailyGoal)} reviewed today
+              </span>
+              <progress
+                value={Math.min(s.todayReviews ?? 0, s.dailyGoal)}
+                max={s.dailyGoal}
+                aria-label="Daily review goal"
+              />
+            </div>
+          )}
         </section>
-        <section className="intent-card">
-          <span className="eyebrow">THE LONG VIEW</span>
-          <div className="quote-mark">“</div>
-          <blockquote>
-            Learning is a process.
-            <br />
-            Make it a practice.
-          </blockquote>
-          <div className="intent-rule" />
-          <p>
-            One focused session at a time.
-            <br />
-            Your future self will thank you.
-          </p>
-          <span className="small-label">CONSISTENCY OVER INTENSITY</span>
-        </section>
-      </div>
-      <div className="stats-grid">
-        <Stat
-          label="Ready to review"
-          value={number(due)}
-          detail="Due across active courses"
-          icon={<Clock3 size={17} />}
-          accent
-        />
-        <Stat
-          label="Introduced cards"
-          value={number(active)}
-          detail={`${number(newCards)} waiting in your library`}
-          icon={<Layers3 size={17} />}
-        />
-        <Stat
-          label="Review success"
-          value={percent(s.reviewAccuracy ?? s.reviewSuccessRate)}
-          detail="Scheduled reviews only"
-          icon={<Target size={17} />}
-        />
-        <Stat
-          label="Practice accuracy"
-          value={percent(s.practiceAccuracy)}
-          detail="Quizzes & problem practice"
-          icon={<ChartNoAxesCombined size={17} />}
-        />
+        <div className="stats-grid">
+          <Stat
+            label="Ready to review"
+            value={number(due)}
+            detail="Due across active courses"
+            icon={<Clock3 size={17} />}
+            accent
+          />
+          <Stat
+            label="Introduced cards"
+            value={number(active)}
+            detail={`${number(newCards)} waiting in your library`}
+            icon={<Layers3 size={17} />}
+          />
+          <Stat
+            label="Review success"
+            value={percent(s.reviewAccuracy ?? s.reviewSuccessRate)}
+            detail="Scheduled reviews only"
+            icon={<Target size={17} />}
+          />
+          <Stat
+            label="Practice accuracy"
+            value={percent(s.practiceAccuracy)}
+            detail="Quizzes & problem practice"
+            icon={<ChartNoAxesCombined size={17} />}
+          />
+        </div>
       </div>
       <div className="section-title">
         <div>
           <h2>
             Your courses <span className="count-pill">{courses.length}</span>
           </h2>
-          <p>Each subject, its own steady progress.</p>
         </div>
         <a className="text-button" href="#/courses">
-          View all courses <ArrowUpRight size={15} />
+          View all courses
         </a>
       </div>
       {!courses.length ? (
@@ -617,8 +488,7 @@ function Dashboard({
             <BookOpen size={31} />
           </div>
           <div>
-            <span className="eyebrow">YOUR FIRST CHAPTER</span>
-            <h3>Everything begins with a course.</h3>
+            <h3>Add your first course</h3>
             <p>
               Choose from the Acellus catalog or create your own. Your library
               stays separate from your review queue until you’re ready.
@@ -662,23 +532,31 @@ function Dashboard({
                       x2="0"
                       y2="1"
                     >
-                      <stop offset="0%" stopColor="#a8bda0" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="#a8bda0" stopOpacity={0} />
+                      <stop
+                        offset="0%"
+                        stopColor="var(--sage)"
+                        stopOpacity={0.3}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="var(--sage)"
+                        stopOpacity={0}
+                      />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid vertical={false} stroke="#ffffff0a" />
+                  <CartesianGrid vertical={false} stroke="var(--line-soft)" />
                   <XAxis
                     dataKey="date"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#7c817c", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 12 }}
                     tickFormatter={day}
                   />
                   <YAxis hide />
                   <Tooltip
                     contentStyle={{
-                      background: "#20241f",
-                      border: "1px solid #394034",
+                      background: "var(--panel)",
+                      border: "1px solid var(--line)",
                       borderRadius: 8,
                     }}
                   />
@@ -686,7 +564,7 @@ function Dashboard({
                     type="monotone"
                     dataKey="reviews"
                     name="Reviews"
-                    stroke="#a8bda0"
+                    stroke="var(--sage)"
                     fill="url(#activityFill)"
                     strokeWidth={2}
                   />
@@ -713,7 +591,7 @@ function Dashboard({
           <div className="panel-heading">
             <div>
               <h2>Recent sessions</h2>
-              <p>Your latest moments of focus</p>
+              <p>Reviews, quizzes, and practice</p>
             </div>
             <Clock3 size={17} className="muted" />
           </div>
@@ -767,12 +645,8 @@ function Dashboard({
           ) : (
             <div className="activity-empty">
               <Clock3 size={24} />
-              <h3>A fresh page.</h3>
-              <p>
-                Completed sessions will appear here.
-                <br />
-                Every bit of practice counts.
-              </p>
+              <h3>No sessions yet</h3>
+              <p>Completed sessions will appear here.</p>
             </div>
           )}
         </section>
@@ -818,7 +692,6 @@ export function CourseCard({
         </span>
         <span className={`due-badge ${c.dueCards ? "has-due" : ""}`}>
           {c.dueCards ? `${c.dueCards} due` : "Open course"}
-          <ArrowUpRight size={13} />
         </span>
       </div>
     </button>

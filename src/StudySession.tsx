@@ -658,6 +658,8 @@ export function StudySession({
     const key = (event: KeyboardEvent) => {
       if (
         event.key !== "Enter" ||
+        event.defaultPrevented ||
+        document.querySelector('[aria-modal="true"]') ||
         event.repeat ||
         event.altKey ||
         event.ctrlKey ||

@@ -73,17 +73,13 @@ export function CreateCourse({
     }
   }
   return (
-    <Modal
-      title="Add a course"
-      subtitle="Create a home for your next chapter."
-      onClose={onClose}
-      wide
-    >
+    <Modal title="Add a course" onClose={onClose} wide>
       <form onSubmit={submit}>
         <div className="segmented">
           <button
             type="button"
             className={tab === "catalog" ? "selected" : ""}
+            aria-pressed={tab === "catalog"}
             onClick={() => setTab("catalog")}
           >
             Acellus catalog
@@ -91,6 +87,7 @@ export function CreateCourse({
           <button
             type="button"
             className={tab === "custom" ? "selected" : ""}
+            aria-pressed={tab === "custom"}
             onClick={() => setTab("custom")}
           >
             Custom course
@@ -108,10 +105,16 @@ export function CreateCourse({
               />
             </div>
             <div className="catalog-list">
+              {!filtered.length && (
+                <p className="catalog-empty" role="status">
+                  No courses match “{query}”.
+                </p>
+              )}
               {filtered.map((c) => (
                 <button
                   type="button"
                   key={c.id}
+                  aria-pressed={selected === c.id}
                   className={`catalog-item ${selected === c.id ? "selected" : ""}`}
                   onClick={() => setSelected(c.id)}
                 >
@@ -147,7 +150,7 @@ export function CreateCourse({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    View source ↗
+                    View source
                   </a>
                 </span>
               </div>
@@ -215,7 +218,6 @@ export function CreateCourse({
             disabled={busy || (tab === "catalog" ? !selection : !name.trim())}
           >
             {busy ? "Creating…" : "Create course"}
-            <ArrowRight size={16} />
           </button>
         </div>
       </form>
@@ -334,197 +336,202 @@ export function SessionSetup({
   }
   return (
     <Modal
-      title="Find your focus"
+      title="Study session"
+      className="session-setup"
       subtitle={course.name}
       onClose={() => {
         if (!saving.current) onClose();
       }}
     >
       <form onSubmit={submit} aria-busy={busy}>
-        <div className="mode-options">
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={mode === "review"}
-            className={`mode-option ${mode === "review" ? "selected" : ""}`}
-            onClick={() => setMode("review")}
-          >
-            <Layers3 size={20} />
-            <strong>
-              {course.isMath ? "Concept Review" : "Scheduled Review"}
-            </strong>
-            <span>Build lasting memory with FSRS</span>
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={mode === "quiz"}
-            className={`mode-option ${mode === "quiz" ? "selected" : ""}`}
-            onClick={() => setMode("quiz")}
-          >
-            <Target size={20} />
-            <strong>Practice Quiz</strong>
-            <span>Test yourself, keep schedules intact</span>
-          </button>
-          {course.isMath && (
+        <div className="session-layout">
+          <fieldset className="mode-options">
+            <legend>Study mode</legend>
             <button
               type="button"
               disabled={busy}
-              aria-pressed={mode === "problem"}
-              className={`mode-option ${mode === "problem" ? "selected" : ""}`}
-              onClick={() => setMode("problem")}
+              aria-pressed={mode === "review"}
+              className={`mode-option ${mode === "review" ? "selected" : ""}`}
+              onClick={() => setMode("review")}
             >
-              <Calculator size={20} />
-              <strong>Problem Practice</strong>
-              <span>Apply your skills, step by step</span>
+              <Layers3 size={20} />
+              <strong>
+                {course.isMath ? "Concept Review" : "Scheduled Review"}
+              </strong>
+              <span>Review your scheduled cards</span>
             </button>
-          )}
-        </div>
-        <div className="form-stack">
-          <label className="form-field">
-            Study scope
-            <select
+            <button
+              type="button"
               disabled={busy}
-              value={scope}
-              onChange={(e) => setScope(e.target.value)}
+              aria-pressed={mode === "quiz"}
+              className={`mode-option ${mode === "quiz" ? "selected" : ""}`}
+              onClick={() => setMode("quiz")}
             >
-              <option value="course">Entire course</option>
-              <option value="unit">One unit</option>
-              <option value="midterm" disabled={!currentCourse.midtermUnitId}>
-                Before the midterm
-                {!currentCourse.midtermUnitId ? " · set boundary first" : ""}
-              </option>
-            </select>
-          </label>
-          {scope === "unit" && (
+              <Target size={20} />
+              <strong>Practice Quiz</strong>
+              <span>Quiz yourself on selected material</span>
+            </button>
+            {course.isMath && (
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={mode === "problem"}
+                className={`mode-option ${mode === "problem" ? "selected" : ""}`}
+                onClick={() => setMode("problem")}
+              >
+                <Calculator size={20} />
+                <strong>Problem Practice</strong>
+                <span>Work through practice problems</span>
+              </button>
+            )}
+          </fieldset>
+          <div className="form-stack session-fields">
             <label className="form-field">
-              Unit
+              Study scope
               <select
                 disabled={busy}
-                required
-                value={unitId}
-                onChange={(e) => setUnitId(e.target.value)}
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
               >
-                <option value="">Select unit</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
+                <option value="course">Entire course</option>
+                <option value="unit">One unit</option>
+                <option value="midterm" disabled={!currentCourse.midtermUnitId}>
+                  Before the midterm
+                  {!currentCourse.midtermUnitId ? " · set boundary first" : ""}
+                </option>
               </select>
             </label>
-          )}
-          <div className="field-row">
-            <label className="form-field">
-              {mode === "review" ? "Session limit" : "Questions"}
-              <input
-                disabled={busy}
-                type="number"
-                min={1}
-                max={300}
-                required
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-              />
-            </label>
-            {mode !== "review" && (
+            {scope === "unit" && (
               <label className="form-field">
-                Selection
+                Unit
                 <select
                   disabled={busy}
-                  value={selection}
-                  onChange={(e) => setSelection(e.target.value)}
+                  required
+                  value={unitId}
+                  onChange={(e) => setUnitId(e.target.value)}
                 >
-                  <option value="random">Random</option>
-                  <option value="balanced">Balanced across units</option>
-                  <option value="weak">Prioritize weak areas</option>
-                  <option value="ordered">Library order</option>
+                  <option value="">Select unit</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
-          </div>
-          {mode !== "review" && (
-            <>
-              <div className="preset-row">
-                {[10, 20, 50, 100, 300].map((n) => (
+            <div className="field-row">
+              <label className="form-field">
+                {mode === "review" ? "Session limit" : "Questions"}
+                <input
+                  disabled={busy}
+                  type="number"
+                  min={1}
+                  max={300}
+                  required
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                />
+              </label>
+              {mode !== "review" && (
+                <label className="form-field">
+                  Selection
+                  <select
+                    disabled={busy}
+                    value={selection}
+                    onChange={(e) => setSelection(e.target.value)}
+                  >
+                    <option value="random">Random</option>
+                    <option value="balanced">Balanced across units</option>
+                    <option value="weak">Prioritize weak areas</option>
+                    <option value="ordered">Library order</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {mode !== "review" && (
+              <>
+                <div className="preset-row">
+                  {[10, 20, 50, 100, 300].map((n) => (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={count === n}
+                      className={count === n ? "selected" : ""}
+                      key={n}
+                      onClick={() => setCount(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <label className="form-field">
+                  Feedback
+                  <select
+                    disabled={busy}
+                    value={feedback}
+                    onChange={(e) => setFeedback(e.target.value)}
+                  >
+                    <option value="immediate">After each question</option>
+                    <option value="end">At the end</option>
+                  </select>
+                </label>
+                <label className="form-field">
+                  Skill filter <span className="muted">Optional</span>
+                  <input
+                    disabled={busy}
+                    value={skill}
+                    onChange={(e) => setSkill(e.target.value)}
+                    placeholder="e.g. linear-equations"
+                  />
+                </label>
+              </>
+            )}
+            {mode === "quiz" && (
+              <label className="check-label">
+                <input
+                  disabled={busy}
+                  type="checkbox"
+                  checked={include}
+                  onChange={(e) => setInclude(e.target.checked)}
+                />
+                <span>
+                  Include unintroduced cards
+                  <small>Practicing does not introduce them into FSRS.</small>
+                </span>
+              </label>
+            )}
+            {mode === "review" && canReviewEarly && (
+              <label className="check-label">
+                <input
+                  disabled={busy}
+                  type="checkbox"
+                  checked={early}
+                  onChange={(e) => setEarly(e.target.checked)}
+                />
+                <span>
+                  Review early too
+                  <small>
+                    Deliberately include introduced cards that aren’t due yet.
+                  </small>
+                </span>
+              </label>
+            )}
+            {notice && (
+              <div className="review-availability">
+                <p role="status">{notice.message}</p>
+                {notice.action && (
                   <button
                     type="button"
                     disabled={busy}
-                    className={count === n ? "selected" : ""}
-                    key={n}
-                    onClick={() => setCount(n)}
+                    className="button secondary"
+                    onClick={() => onReviewAction(notice.action!, scopedUnits)}
                   >
-                    {n}
+                    {notice.label}
                   </button>
-                ))}
+                )}
               </div>
-              <label className="form-field">
-                Feedback
-                <select
-                  disabled={busy}
-                  value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                >
-                  <option value="immediate">After each question</option>
-                  <option value="end">At the end</option>
-                </select>
-              </label>
-              <label className="form-field">
-                Skill filter <span className="muted">Optional</span>
-                <input
-                  disabled={busy}
-                  value={skill}
-                  onChange={(e) => setSkill(e.target.value)}
-                  placeholder="e.g. linear-equations"
-                />
-              </label>
-            </>
-          )}
-          {mode === "quiz" && (
-            <label className="check-label">
-              <input
-                disabled={busy}
-                type="checkbox"
-                checked={include}
-                onChange={(e) => setInclude(e.target.checked)}
-              />
-              <span>
-                Include unintroduced cards
-                <small>Practicing does not introduce them into FSRS.</small>
-              </span>
-            </label>
-          )}
-          {mode === "review" && canReviewEarly && (
-            <label className="check-label">
-              <input
-                disabled={busy}
-                type="checkbox"
-                checked={early}
-                onChange={(e) => setEarly(e.target.checked)}
-              />
-              <span>
-                Review early too
-                <small>
-                  Deliberately include introduced cards that aren’t due yet.
-                </small>
-              </span>
-            </label>
-          )}
-          {notice && (
-            <div className="review-availability">
-              <p role="status">{notice.message}</p>
-              {notice.action && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="button secondary"
-                  onClick={() => onReviewAction(notice.action!, scopedUnits)}
-                >
-                  {notice.label}
-                </button>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </div>
         <ErrorNotice message={error} />
         <div className="modal-actions">
@@ -541,7 +548,6 @@ export function SessionSetup({
             disabled={busy || (mode === "review" && !canReview)}
           >
             {busy ? "Preparing…" : "Begin session"}
-            <ArrowRight size={16} />
           </button>
         </div>
       </form>

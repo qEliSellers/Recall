@@ -478,3 +478,92 @@ describe("study interface through the shared HTTP service", () => {
     expect(await rows(db, "SELECT * FROM schedules")).toHaveLength(0);
   });
 });
+
+describe("workspace navigation and library menus", () => {
+  it("returns focus to the menu trigger after same-page navigation and dialogs", async () => {
+    const user = userEvent.setup();
+    location.hash = "#/courses";
+    render(<App />);
+    await screen.findByRole("heading", { name: "Your courses" });
+    const trigger = screen.getByRole("button", { name: "Open navigation" });
+    await user.click(trigger);
+    const drawer = within(
+      screen.getByRole("dialog", { name: "Workspace navigation" }),
+    );
+    await user.click(drawer.getByRole("link", { name: "Courses" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await user.click(trigger);
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Add course",
+      }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Add a course" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("keeps both course menus in sync with the URL and clears library filters", async () => {
+    const course = await call("courses.create", {
+      name: "Geometry",
+      isMath: true,
+      units: ["Shapes"],
+    });
+    location.hash = `#/course/${course.id}`;
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Geometry" });
+    const menus = within(
+      screen.getByRole("navigation", { name: "Course sections" }),
+    );
+    await user.click(menus.getByRole("link", { name: /Card library/ }));
+    await screen.findByRole("heading", { name: "Your card library" });
+    expect(location.hash).toBe(`#/course/${course.id}/cards`);
+    const picker = menus.getByRole("combobox", {
+      name: "Course section",
+    });
+    expect(
+      within(picker)
+        .getByRole("option", { selected: true })
+        .getAttribute("value"),
+    ).toBe("cards");
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter by status" }),
+      "suspended",
+    );
+    await screen.findByText("No matching questions");
+    await user.click(screen.getByRole("button", { name: /Filters 1/ }));
+    expect(
+      screen.queryByRole("combobox", { name: "Filter by status" }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
+    await screen.findByText("No cards yet");
+    await user.selectOptions(picker, "units");
+    await screen.findByRole("heading", { name: "Course units" });
+    expect(
+      menus.getByRole("link", { name: /Units/ }).getAttribute("aria-current"),
+    ).toBe("page");
+    await user.click(screen.getByRole("button", { name: "Rename Shapes" }));
+    const unit = within(screen.getByRole("dialog", { name: "Rename unit" }));
+    await user.clear(unit.getByRole("textbox", { name: "Unit name" }));
+    await user.type(
+      unit.getByRole("textbox", { name: "Unit name" }),
+      "Triangles",
+    );
+    await user.click(unit.getByRole("button", { name: "Save name" }));
+    await screen.findByRole("button", { name: "Rename Triangles" });
+    window.history.back();
+    await screen.findByRole("heading", { name: "Your card library" });
+    expect(
+      within(picker)
+        .getByRole("option", { selected: true })
+        .getAttribute("value"),
+    ).toBe("cards");
+  });
+});

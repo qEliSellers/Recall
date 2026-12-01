@@ -237,8 +237,8 @@ export default function SettingsPage({ refresh }: { refresh: () => void }) {
                   value={settings.theme || "dark"}
                   onChange={(e) => update({ theme: e.target.value })}
                 >
-                  <option value="dark">Dark · focused and calm</option>
-                  <option value="light">Light · warm paper</option>
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
                 </select>
               </label>
             </div>
@@ -264,7 +264,7 @@ export default function SettingsPage({ refresh }: { refresh: () => void }) {
         <section className="panel settings-panel">
           <div className="panel-heading">
             <div>
-              <h2>Your data, in your hands</h2>
+              <h2>Backup and restore</h2>
               <p>Back up your library and the work you’ve put into it.</p>
             </div>
             <Database size={20} className="muted" />
@@ -284,13 +284,13 @@ export default function SettingsPage({ refresh }: { refresh: () => void }) {
                 <Download size={16} />
                 {exporting ? "Preparing backup…" : "Export full backup"}
               </button>
-              <label className="button secondary">
+              <label className="button secondary file-button">
                 <Upload size={16} />
                 Restore a backup
                 <input
                   type="file"
                   accept="application/json,.json"
-                  hidden
+                  className="file-overlay"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (f) {
@@ -321,12 +321,7 @@ export default function SettingsPage({ refresh }: { refresh: () => void }) {
           <span className="integration-icon">
             <Link2 size={23} />
           </span>
-          <span className="eyebrow">CHATGPT INTEGRATION</span>
-          <h2>
-            Your study library,
-            <br />
-            within reach.
-          </h2>
+          <h2>Connect to ChatGPT</h2>
           <p>
             This private Site exposes scoped MCP tools for courses, content
             imports, reviews, and learning statistics. The website and tools use
@@ -359,7 +354,7 @@ export default function SettingsPage({ refresh }: { refresh: () => void }) {
             href="/signout-with-chatgpt?return_to=/"
             target="_top"
           >
-            Sign out of Recall ↗
+            Sign out of Recall
           </a>
           <p>
             Your account owns your records. Imported content is validated, and

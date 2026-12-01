@@ -205,38 +205,39 @@ export default function Statistics({
             {data?.trend?.some((d: any) => d.reviews || d.practice) ? (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={data.trend}>
-                  <CartesianGrid vertical={false} stroke="#ffffff0a" />
+                  <CartesianGrid vertical={false} stroke="var(--line-soft)" />
                   <XAxis
                     dataKey="date"
                     tickFormatter={day}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#898d86", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 12 }}
                   />
                   <YAxis
                     allowDecimals={false}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#898d86", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 12 }}
                   />
                   <Tooltip
                     contentStyle={{
-                      background: "#242822",
-                      border: "1px solid #3b4237",
+                      background: "var(--panel)",
+                      border: "1px solid var(--line)",
                       borderRadius: 8,
+                      color: "var(--text)",
                     }}
                   />
                   <Legend />
                   <Bar
                     dataKey="reviews"
                     name="Scheduled reviews"
-                    fill="#afc3a6"
+                    fill="var(--sage)"
                     radius={[3, 3, 0, 0]}
                   />
                   <Bar
                     dataKey="practice"
                     name="Practice answers"
-                    fill="#c9a97b"
+                    fill="var(--amber)"
                     radius={[3, 3, 0, 0]}
                   />
                 </BarChart>
@@ -260,31 +261,32 @@ export default function Statistics({
             {data?.workload?.length ? (
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={data.workload.slice(0, 14)}>
-                  <CartesianGrid vertical={false} stroke="#ffffff0a" />
+                  <CartesianGrid vertical={false} stroke="var(--line-soft)" />
                   <XAxis
                     dataKey="date"
                     tickFormatter={day}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#898d86", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 12 }}
                   />
                   <YAxis
                     allowDecimals={false}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#898d86", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 12 }}
                   />
                   <Tooltip
                     contentStyle={{
-                      background: "#242822",
-                      border: "1px solid #3b4237",
+                      background: "var(--panel)",
+                      border: "1px solid var(--line)",
                       borderRadius: 8,
+                      color: "var(--text)",
                     }}
                   />
                   <Bar
                     dataKey="due"
                     name="Cards due"
-                    fill="#afc3a6"
+                    fill="var(--sage)"
                     radius={[3, 3, 0, 0]}
                   />
                 </BarChart>

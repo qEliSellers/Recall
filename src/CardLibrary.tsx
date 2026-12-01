@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import {
   Search,
+  SlidersHorizontal,
+  X,
   Plus,
   Upload,
   PenLine,
@@ -50,6 +52,7 @@ export default function CardLibrary({
     [status, setStatus] = useState(""),
     [type, setType] = useState(""),
     [skill, setSkill] = useState(""),
+    [showFilters, setShowFilters] = useState(false),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string[]>([]),
     [loading, setLoading] = useState(true),
@@ -59,6 +62,16 @@ export default function CardLibrary({
     [editing, setEditing] = useState<CardRow | null | undefined>(undefined),
     [localRevision, setLocalRevision] = useState(0),
     [busy, setBusy] = useState(false);
+  const itemNoun = mode === "card" ? "card" : "problem";
+  const filterCount = [unitId, mode === "card" && status, type, skill].filter(
+    Boolean,
+  ).length;
+  function clearFilters() {
+    setUnitId("");
+    setStatus("");
+    setType("");
+    setSkill("");
+  }
   const prefix = mode === "problem" ? "problems" : "cards";
   useEffect(() => {
     setOffset(0);
@@ -141,7 +154,7 @@ export default function CardLibrary({
           <p>
             {mode === "problem"
               ? "Practice applying your knowledge. Problem attempts never change FSRS."
-              : "Import now. Introduce when you’re ready. Every card keeps its own history."}
+              : "Manage your cards and choose which ones to study."}
           </p>
         </div>
         <div className="button-row">
@@ -160,7 +173,7 @@ export default function CardLibrary({
             Import
           </button>
           <button
-            className="button secondary"
+            className={`button ${mode === "card" ? "primary" : "secondary"}`}
             onClick={() => setEditing(null)}
             disabled={!units.length}
           >
@@ -179,7 +192,7 @@ export default function CardLibrary({
         </div>
       ) : null}
       <section className="panel library-panel">
-        <div className="library-filters">
+        <div className="library-toolbar">
           <div className="search-field">
             <Search size={16} />
             <input
@@ -189,57 +202,101 @@ export default function CardLibrary({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            aria-label="Filter by unit"
-            value={unitId}
-            onChange={(e) => setUnitId(e.target.value)}
+          <span className="library-count" aria-live="polite">
+            {!loading &&
+              !error &&
+              `${total.toLocaleString()} ${itemNoun}${total === 1 ? "" : "s"}`}
+          </span>
+          <button
+            type="button"
+            className="button secondary filter-toggle"
+            aria-expanded={showFilters}
+            aria-controls="library-filter-fields"
+            onClick={() => setShowFilters(!showFilters)}
           >
-            <option value="">All units</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-          {mode === "card" && (
+            <SlidersHorizontal size={16} /> Filters
+            {filterCount > 0 && (
+              <span className="filter-count">{filterCount}</span>
+            )}
+          </button>
+        </div>
+        <div
+          id="library-filter-fields"
+          className="library-filters"
+          hidden={!showFilters}
+        >
+          <label className="form-field">
+            Unit
             <select
-              aria-label="Filter by status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              aria-label="Filter by unit"
+              value={unitId}
+              onChange={(e) => setUnitId(e.target.value)}
             >
-              <option value="">All statuses</option>
-              <option value="unintroduced">Unintroduced</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
+              <option value="">All units</option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
             </select>
+          </label>
+          {mode === "card" && (
+            <label className="form-field">
+              Status
+              <select
+                aria-label="Filter by status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">All statuses</option>
+                <option value="unintroduced">Unintroduced</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </label>
           )}
-          <select
-            aria-label="Filter by question type"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-          >
-            <option value="">All formats</option>
-            {[
-              "multiple_choice",
-              "cloze",
-              "multiple_select",
-              "matching",
-              "sequencing",
-              "true_false",
-              "typed",
-            ].map((t) => (
-              <option key={t} value={t}>
-                {typeLabel(t)}
-              </option>
-            ))}
-          </select>
-          <input
-            className="skill-filter"
-            aria-label="Filter by skill"
-            placeholder="Skill tag"
-            value={skill}
-            onChange={(e) => setSkill(e.target.value)}
-          />
+          <label className="form-field">
+            Format
+            <select
+              aria-label="Filter by question type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+            >
+              <option value="">All formats</option>
+              {[
+                "multiple_choice",
+                "cloze",
+                "multiple_select",
+                "matching",
+                "sequencing",
+                "true_false",
+                "typed",
+              ].map((t) => (
+                <option key={t} value={t}>
+                  {typeLabel(t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            Skill
+            <input
+              className="skill-filter"
+              aria-label="Filter by skill"
+              placeholder="Skill tag"
+              value={skill}
+              onChange={(e) => setSkill(e.target.value)}
+            />
+          </label>
+          {filterCount > 0 && (
+            <button
+              type="button"
+              className="text-button clear-filters filter-actions"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
         <ErrorNotice message={error} />
         {selected.length > 0 && mode === "card" && (
@@ -274,7 +331,7 @@ export default function CardLibrary({
               onClick={() => setSelected([])}
               aria-label="Clear selection"
             >
-              ×
+              <X size={16} />
             </button>
           </div>
         )}
@@ -282,7 +339,7 @@ export default function CardLibrary({
           <Loading />
         ) : items.length ? (
           <>
-            <div className="library-table">
+            <div className="library-table" data-kind={mode}>
               <div className="library-row library-table-head">
                 {mode === "card" && (
                   <input
@@ -299,7 +356,12 @@ export default function CardLibrary({
                     }
                   />
                 )}
-                <span>QUESTION</span>
+                <span className="column-question">Question</span>
+                {mode === "card" && (
+                  <span className="compact-select-label">
+                    Select all on this page
+                  </span>
+                )}
                 <span>UNIT & FORMAT</span>
                 <span>{mode === "card" ? "STATUS" : "DIFFICULTY"}</span>
                 <span />
@@ -389,18 +451,18 @@ export default function CardLibrary({
         ) : (
           <Empty
             title={
-              search || (mode === "card" && status) || unitId || type || skill
+              search || filterCount
                 ? "No matching questions"
                 : mode === "problem"
-                  ? "Put understanding into practice"
-                  : "A library waiting to grow"
+                  ? "No problems yet"
+                  : "No cards yet"
             }
             body={
-              search || (mode === "card" && status) || unitId || type || skill
-                ? "Try adjusting your filters."
+              search || filterCount
+                ? "Try another search or clear your filters."
                 : mode === "problem"
-                  ? "Import your own problems with skill tags, hints, and worked solutions."
-                  : "Add your own content in JSON or CSV. Imported cards stay unintroduced until you choose to study them."
+                  ? "Add or import a problem to start practicing."
+                  : "Add a card or import a set, then introduce it when you’re ready to study."
             }
             icon={
               mode === "problem" ? (
@@ -410,7 +472,17 @@ export default function CardLibrary({
               )
             }
             action={
-              units.length ? (
+              search || filterCount ? (
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    setSearch("");
+                    clearFilters();
+                  }}
+                >
+                  Clear search and filters
+                </button>
+              ) : units.length ? (
                 <button
                   className="button secondary"
                   onClick={() => setImporting(true)}
